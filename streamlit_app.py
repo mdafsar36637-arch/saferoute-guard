@@ -61,6 +61,20 @@ update_user_location = helpers.update_user_location
 verify_police_officer = helpers.verify_police_officer
 verify_report = helpers.verify_report
 
+NAV_PAGES = [
+    "Home",
+    "Emergency SOS",
+    "Guardians",
+    "Settings",
+    "Reports",
+    "New Report",
+    "Safe Route Planner",
+    "Safety Intelligence",
+    "City Map",
+    "Police Registration",
+    "Admin / Police Dashboard",
+]
+
 
 st.set_page_config(
     page_title="SafeRoute Guardian AI",
@@ -72,35 +86,400 @@ st.set_page_config(
 
 APP_CSS = """
 <style>
-.stApp { background: #f7f9fb; }
-[data-testid="stSidebar"] { background: #0f172a; }
-[data-testid="stSidebar"] * { color: #f8fafc; }
-.sr-card {
-    background: #ffffff;
-    border: 1px solid #e2e8f0;
-    border-radius: 8px;
-    padding: 1rem;
-    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
+:root {
+    --sr-bg-deep: #020203;
+    --sr-bg-base: #050506;
+    --sr-bg-elevated: #0a0a0c;
+    --sr-surface: rgba(255,255,255,0.055);
+    --sr-surface-hover: rgba(255,255,255,0.085);
+    --sr-text: #EDEDEF;
+    --sr-muted: #8A8F98;
+    --sr-subtle: rgba(255,255,255,0.60);
+    --sr-accent: #5E6AD2;
+    --sr-accent-bright: #6872D9;
+    --sr-accent-glow: rgba(94,106,210,0.30);
+    --sr-danger: #EF4444;
+    --sr-success: #10B981;
+    --sr-warning: #F59E0B;
+    --sr-border: rgba(255,255,255,0.075);
+    --sr-border-hover: rgba(255,255,255,0.13);
+    --sr-ease: cubic-bezier(0.16, 1, 0.3, 1);
 }
+
+html, body, [class*="css"] {
+    font-family: "Inter", "Geist Sans", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+.stApp {
+    color: var(--sr-text);
+    background:
+        radial-gradient(ellipse at top, rgba(94,106,210,0.18) 0%, rgba(5,5,6,0.35) 35%, rgba(2,2,3,0.95) 100%),
+        radial-gradient(circle at 14% 22%, rgba(135,92,246,0.12), transparent 34rem),
+        radial-gradient(circle at 88% 18%, rgba(67,97,238,0.10), transparent 30rem),
+        linear-gradient(180deg, var(--sr-bg-base), var(--sr-bg-deep));
+}
+
+.stApp::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+    background-image:
+        linear-gradient(rgba(255,255,255,0.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.025) 1px, transparent 1px);
+    background-size: 64px 64px;
+    mask-image: linear-gradient(to bottom, rgba(0,0,0,0.75), transparent 75%);
+}
+
+.stApp::after {
+    content: "";
+    position: fixed;
+    width: 900px;
+    height: 900px;
+    left: 48%;
+    top: -420px;
+    transform: translateX(-50%);
+    border-radius: 999px;
+    pointer-events: none;
+    z-index: 0;
+    background: radial-gradient(circle, rgba(94,106,210,0.22), transparent 62%);
+    filter: blur(110px);
+    animation: srFloat 10s ease-in-out infinite;
+}
+
+@keyframes srFloat {
+    0%, 100% { transform: translateX(-50%) translateY(0) rotate(0deg); }
+    50% { transform: translateX(-48%) translateY(24px) rotate(1deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, .stApp::after { animation: none !important; transition: none !important; }
+}
+
+[data-testid="stAppViewContainer"],
+[data-testid="stHeader"],
+[data-testid="stToolbar"],
+[data-testid="stDecoration"] {
+    background: transparent;
+}
+
+.main .block-container {
+    position: relative;
+    z-index: 1;
+    max-width: 1280px;
+    padding-top: 2.5rem;
+    padding-bottom: 5rem;
+}
+
+h1, h2, h3, h4, h5, h6,
+.stMarkdown h1, .stMarkdown h2, .stMarkdown h3 {
+    color: var(--sr-text);
+    letter-spacing: -0.035em;
+}
+
+.stMarkdown p, .stCaption, label, .stRadio label, .stSelectbox label, .stTextInput label,
+.stTextArea label, .stNumberInput label, .stFileUploader label {
+    color: var(--sr-muted) !important;
+}
+
+a { color: #A8B0FF; }
+
+[data-testid="stSidebar"] {
+    background: rgba(5,5,6,0.84);
+    border-right: 1px solid var(--sr-border);
+    backdrop-filter: blur(24px);
+    box-shadow: inset -1px 0 0 rgba(255,255,255,0.03), 18px 0 70px rgba(0,0,0,0.35);
+}
+
+[data-testid="stSidebar"] * {
+    color: var(--sr-text);
+}
+
+[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p,
+[data-testid="stSidebar"] small,
+[data-testid="stSidebar"] label {
+    color: var(--sr-muted) !important;
+}
+
+[data-testid="stSidebar"] div[role="radiogroup"] label {
+    border-radius: 10px;
+    padding: 0.55rem 0.65rem;
+    transition: background 220ms var(--sr-ease), transform 220ms var(--sr-ease);
+}
+
+[data-testid="stSidebar"] div[role="radiogroup"] label:hover {
+    background: rgba(255,255,255,0.06);
+    transform: translateX(3px);
+}
+
+.sr-hero {
+    position: relative;
+    overflow: hidden;
+    min-height: 430px;
+    padding: clamp(2rem, 5vw, 4.8rem);
+    border: 1px solid var(--sr-border);
+    border-radius: 24px;
+    background:
+        linear-gradient(180deg, rgba(255,255,255,0.09), rgba(255,255,255,0.025)),
+        radial-gradient(circle at 78% 28%, rgba(94,106,210,0.24), transparent 30rem);
+    box-shadow:
+        0 0 0 1px rgba(255,255,255,0.035),
+        0 24px 80px rgba(0,0,0,0.42),
+        0 0 90px rgba(94,106,210,0.12);
+}
+
+.sr-hero::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-image:
+        linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px);
+    background-size: 42px 42px;
+    opacity: 0.65;
+}
+
+.sr-hero > * {
+    position: relative;
+    z-index: 1;
+}
+
+.sr-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.42rem 0.75rem;
+    border: 1px solid rgba(94,106,210,0.32);
+    border-radius: 999px;
+    background: rgba(94,106,210,0.12);
+    color: #C9CEFF;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+}
+
+.sr-gradient-title {
+    max-width: 850px;
+    margin: 1.4rem 0 1rem;
+    font-size: clamp(2.4rem, 7vw, 5.9rem);
+    line-height: 0.94;
+    font-weight: 800;
+    letter-spacing: -0.065em;
+    background: linear-gradient(180deg, #fff 0%, rgba(255,255,255,0.92) 48%, rgba(237,237,239,0.62) 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+}
+
+.sr-lede {
+    max-width: 720px;
+    color: var(--sr-muted);
+    font-size: clamp(1rem, 2vw, 1.25rem);
+    line-height: 1.75;
+}
+
+.sr-action-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.85rem;
+    margin-top: 2rem;
+}
+
+.sr-btn, .stButton > button, .stFormSubmitButton > button, .stLinkButton > a {
+    min-height: 2.7rem;
+    border: 0 !important;
+    border-radius: 10px !important;
+    font-weight: 700 !important;
+    letter-spacing: -0.01em;
+    transition: transform 220ms var(--sr-ease), box-shadow 220ms var(--sr-ease), background 220ms var(--sr-ease) !important;
+}
+
+.stButton > button[kind="primary"], .stFormSubmitButton > button[kind="primary"],
+.sr-btn-primary {
+    background: linear-gradient(180deg, var(--sr-accent-bright), var(--sr-accent)) !important;
+    color: white !important;
+    box-shadow:
+        0 0 0 1px rgba(94,106,210,0.52),
+        0 8px 24px rgba(94,106,210,0.28),
+        inset 0 1px 0 rgba(255,255,255,0.26) !important;
+}
+
+.stButton > button:hover, .stFormSubmitButton > button:hover, .stLinkButton > a:hover {
+    transform: translateY(-2px);
+    box-shadow:
+        0 0 0 1px rgba(255,255,255,0.12),
+        0 14px 38px rgba(0,0,0,0.42),
+        0 0 60px rgba(94,106,210,0.16) !important;
+}
+
+.stButton > button:active, .stFormSubmitButton > button:active {
+    transform: scale(0.985);
+}
+
+.sr-card, [data-testid="stMetric"], .stDataFrame, .stAlert, .stTabs [data-baseweb="tab-panel"] {
+    position: relative;
+    overflow: hidden;
+    background: linear-gradient(180deg, rgba(255,255,255,0.08), rgba(255,255,255,0.025));
+    border: 1px solid var(--sr-border);
+    border-radius: 18px;
+    padding: 1rem;
+    box-shadow:
+        0 0 0 1px rgba(255,255,255,0.025),
+        0 18px 55px rgba(0,0,0,0.32),
+        0 0 70px rgba(0,0,0,0.22);
+    backdrop-filter: blur(18px);
+}
+
+.sr-card::before, [data-testid="stMetric"]::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    pointer-events: none;
+    background: radial-gradient(300px circle at var(--mx, 50%) var(--my, 0%), rgba(94,106,210,0.16), transparent 45%);
+    transition: opacity 220ms var(--sr-ease);
+}
+
+.sr-card:hover, [data-testid="stMetric"]:hover {
+    border-color: var(--sr-border-hover);
+    transform: translateY(-3px);
+    box-shadow:
+        0 0 0 1px rgba(255,255,255,0.07),
+        0 24px 70px rgba(0,0,0,0.42),
+        0 0 80px rgba(94,106,210,0.10);
+}
+
+.sr-card:hover::before, [data-testid="stMetric"]:hover::before {
+    opacity: 1;
+}
+
+[data-testid="stMetric"] {
+    padding: 1.15rem;
+}
+
+[data-testid="stMetricLabel"] p {
+    color: var(--sr-muted) !important;
+    font-size: 0.77rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+[data-testid="stMetricValue"] {
+    color: var(--sr-text);
+    font-size: 1.8rem;
+    font-weight: 800;
+}
+
+.sr-bento {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 1rem;
+    margin-top: 1rem;
+}
+
+.sr-bento .sr-card:nth-child(1) { grid-column: span 3; }
+.sr-bento .sr-card:nth-child(2) { grid-column: span 3; }
+.sr-bento .sr-card:nth-child(3) { grid-column: span 2; }
+.sr-bento .sr-card:nth-child(4) { grid-column: span 2; }
+.sr-bento .sr-card:nth-child(5) { grid-column: span 2; }
+
+.sr-card-title {
+    color: var(--sr-text);
+    font-weight: 800;
+    font-size: 1rem;
+    letter-spacing: -0.025em;
+    margin-bottom: 0.45rem;
+}
+
+.sr-card-copy {
+    color: var(--sr-muted);
+    line-height: 1.65;
+    font-size: 0.92rem;
+}
+
 .sos-panel {
-    border: 1px solid #fecaca;
-    background: #fff7f7;
-    border-radius: 8px;
-    padding: 1rem;
+    border: 1px solid rgba(239,68,68,0.28);
+    background: linear-gradient(180deg, rgba(239,68,68,0.16), rgba(255,255,255,0.025));
+    border-radius: 20px;
+    padding: 1.1rem;
+    box-shadow: 0 0 55px rgba(239,68,68,0.12), inset 0 1px 0 rgba(255,255,255,0.08);
 }
+
 .floating-sos {
     position: fixed;
     right: 1.5rem;
     bottom: 1.5rem;
     z-index: 999;
-    background: #dc2626;
+    background: linear-gradient(180deg, #fb7185, #dc2626);
     color: white;
     border-radius: 999px;
     padding: 0.85rem 1.1rem;
-    font-weight: 700;
-    box-shadow: 0 12px 30px rgba(220, 38, 38, 0.35);
+    font-weight: 800;
+    box-shadow:
+        0 0 0 1px rgba(255,255,255,0.14),
+        0 14px 42px rgba(220,38,38,0.42),
+        inset 0 1px 0 rgba(255,255,255,0.26);
+}
+
+input, textarea, [data-baseweb="select"] > div {
+    background: rgba(10,10,12,0.86) !important;
+    color: var(--sr-text) !important;
+    border-color: rgba(255,255,255,0.10) !important;
+    border-radius: 10px !important;
+}
+
+input:focus, textarea:focus {
+    border-color: var(--sr-accent) !important;
+    box-shadow: 0 0 0 3px rgba(94,106,210,0.22) !important;
+}
+
+.stTabs [data-baseweb="tab-list"] {
+    gap: 0.45rem;
+    border-bottom: 1px solid var(--sr-border);
+}
+
+.stTabs [data-baseweb="tab"] {
+    color: var(--sr-muted);
+    border-radius: 10px 10px 0 0;
+}
+
+.stTabs [aria-selected="true"] {
+    color: var(--sr-text) !important;
+    background: rgba(255,255,255,0.06);
+}
+
+hr {
+    border-color: var(--sr-border) !important;
+}
+
+@media (max-width: 768px) {
+    .main .block-container { padding: 1rem; }
+    .sr-hero { min-height: auto; padding: 2rem; }
+    .sr-bento { grid-template-columns: 1fr; }
+    .sr-bento .sr-card { grid-column: span 1 !important; }
+    .floating-sos { right: 1rem; bottom: 1rem; }
 }
 </style>
+<script>
+const updateSpotlights = () => {
+  document.querySelectorAll('.sr-card, [data-testid="stMetric"]').forEach((card) => {
+    if (card.dataset.srSpotlight) return;
+    card.dataset.srSpotlight = "true";
+    card.addEventListener('pointermove', (event) => {
+      const rect = card.getBoundingClientRect();
+      card.style.setProperty('--mx', `${event.clientX - rect.left}px`);
+      card.style.setProperty('--my', `${event.clientY - rect.top}px`);
+    });
+  });
+};
+new MutationObserver(updateSpotlights).observe(document.body, { childList: true, subtree: true });
+updateSpotlights();
+</script>
 """
 
 
@@ -289,9 +668,47 @@ def require_role(*roles: str) -> bool:
     return False
 
 
+def go_to_page(page: str):
+    if page in NAV_PAGES:
+        st.session_state["pending_nav_page"] = page
+        st.rerun()
+
+
+def send_quick_sos(message: str = "Emergency SOS"):
+    user = current_user()
+    if not user:
+        st.error("Please log in before sending an SOS alert.")
+        return
+    loc = current_location()
+    result = run_async(trigger_women_sos(user["id"], loc["lat"], loc["lng"], message))
+    st.session_state["last_sos_result"] = result
+    st.session_state["sos_notice"] = (
+        f"SOS sent. Guardians notified: {result['guardians_notified']}; "
+        f"police nearby: {len(result['nearby_police'])}; "
+        f"community alerts: {result['community_notified']}."
+    )
+
+
 def auth_screen():
-    st.title("SafeRoute Guardian AI")
-    st.caption("AI-powered civic safety, reports, safe routing, and city intelligence.")
+    st.markdown(
+        """
+        <section class="sr-hero">
+            <span class="sr-eyebrow">AI Civic Safety Platform</span>
+            <h1 class="sr-gradient-title">Navigate safer through the city in real time.</h1>
+            <p class="sr-lede">
+                SafeRoute Guardian AI combines community reports, live routing, emergency contacts,
+                police workflows, and predictive safety intelligence in one operational interface.
+            </p>
+            <div class="sr-action-row">
+                <span class="sr-eyebrow">Live risk scoring</span>
+                <span class="sr-eyebrow">SOS dispatch</span>
+                <span class="sr-eyebrow">Guardian network</span>
+            </div>
+        </section>
+        """,
+        unsafe_allow_html=True,
+    )
+    st.write("")
     login_tab, register_tab = st.tabs(["Login", "Register"])
 
     with login_tab:
@@ -332,24 +749,28 @@ def auth_screen():
 
 def sidebar_nav() -> str:
     user = current_user()
-    st.sidebar.title("SafeRoute")
-    st.sidebar.caption(user["full_name"])
+    pending_page = st.session_state.pop("pending_nav_page", None)
+    if pending_page in NAV_PAGES:
+        st.session_state["nav_radio"] = pending_page
+    default_page = st.session_state.get("nav_radio", "Home")
+    if default_page not in NAV_PAGES:
+        default_page = "Home"
+    st.sidebar.markdown(
+        f"""
+        <div style="padding: .4rem 0 1rem;">
+            <div style="font-size: 1.35rem; font-weight: 800; letter-spacing: -.04em;">SafeRoute</div>
+            <div style="color: #8A8F98; font-size: .84rem; margin-top: .2rem;">{user["full_name"]}</div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
     page = st.sidebar.radio(
         "Navigation",
-        [
-            "Home",
-            "Emergency SOS",
-            "Guardians",
-            "Settings",
-            "Reports",
-            "New Report",
-            "Safe Route Planner",
-            "Safety Intelligence",
-            "City Map",
-            "Police Registration",
-            "Admin / Police Dashboard",
-        ],
+        NAV_PAGES,
+        index=NAV_PAGES.index(default_page),
+        key="nav_radio",
     )
+    st.session_state["nav_page"] = page
     st.sidebar.divider()
     safety_mode = st.sidebar.selectbox(
         "Safety mode",
@@ -367,7 +788,13 @@ def sidebar_nav() -> str:
             st.session_state["user"] = run_async(update_user_location(user["id"], lat, lng))
             st.success("Location updated.")
             st.rerun()
-    st.sidebar.markdown('<div class="floating-sos">SOS</div>', unsafe_allow_html=True)
+    if st.sidebar.button("SOS", type="primary", use_container_width=True, key="sidebar_sos"):
+        try:
+            send_quick_sos("Emergency SOS from SafeRoute quick button")
+            st.session_state["pending_nav_page"] = "Emergency SOS"
+            st.rerun()
+        except Exception as exc:
+            st.sidebar.error(str(exc))
     if st.sidebar.button("Logout", use_container_width=True):
         st.session_state.clear()
         st.rerun()
@@ -375,7 +802,6 @@ def sidebar_nav() -> str:
 
 
 def home_page():
-    st.title("Home Dashboard")
     user = current_user()
     data = run_async(dashboard_data(user["id"]))
     stats = data.get("stats", {})
@@ -387,11 +813,45 @@ def home_page():
     stats.setdefault("active_reports", 0)
     stats.setdefault("critical_reports", 0)
 
+    st.markdown(
+        f"""
+        <section class="sr-hero" style="min-height: 330px; margin-bottom: 1.5rem;">
+            <span class="sr-eyebrow">Command Center</span>
+            <h1 class="sr-gradient-title" style="font-size: clamp(2.2rem, 5vw, 4.6rem);">
+                Your safety network is active.
+            </h1>
+            <p class="sr-lede">
+                Current risk, verified reports, predictive alerts, and emergency readiness for
+                {user.get("full_name", "your account")}.
+            </p>
+        </section>
+        """,
+        unsafe_allow_html=True,
+    )
+
     cols = st.columns(4)
     cols[0].metric("Safety Score", metric_value(safety.get("overall_score", 75.0), "/100"))
     cols[1].metric("Risk Level", enum_text(safety.get("risk_level", "moderate")))
     cols[2].metric("Active Reports", stats.get("active_reports", 0))
     cols[3].metric("Critical Reports", stats.get("critical_reports", 0))
+
+    action_cols = st.columns(4)
+    with action_cols[0]:
+        if st.button("Plan Safe Route", type="primary", use_container_width=True):
+            go_to_page("Safe Route Planner")
+    with action_cols[1]:
+        if st.button("Send SOS", use_container_width=True):
+            try:
+                send_quick_sos("Emergency SOS from Home")
+                go_to_page("Emergency SOS")
+            except Exception as exc:
+                st.error(str(exc))
+    with action_cols[2]:
+        if st.button("Report Hazard", use_container_width=True):
+            go_to_page("New Report")
+    with action_cols[3]:
+        if st.button("Open City Map", use_container_width=True):
+            go_to_page("City Map")
 
     left, right = st.columns([1.2, 1])
     with left:
@@ -424,6 +884,34 @@ def home_page():
             st.subheader("Notifications")
             for note in notifications:
                 st.info(f"{note.title}: {note.message}")
+
+    st.markdown(
+        """
+        <div class="sr-bento">
+            <div class="sr-card">
+                <div class="sr-card-title">Route Intelligence</div>
+                <div class="sr-card-copy">Generate safest, fastest, and shortest alternatives with route-specific risk factors.</div>
+            </div>
+            <div class="sr-card">
+                <div class="sr-card-title">Emergency Response</div>
+                <div class="sr-card-copy">SOS alerts notify guardians, nearby responders, and community users according to your privacy settings.</div>
+            </div>
+            <div class="sr-card">
+                <div class="sr-card-title">Verified Reports</div>
+                <div class="sr-card-copy">Police and admin review keeps public hazard data trustworthy and action-oriented.</div>
+            </div>
+            <div class="sr-card">
+                <div class="sr-card-title">Safety Modes</div>
+                <div class="sr-card-copy">Tune route scoring for default, women safety, night travel, elderly, and accessibility needs.</div>
+            </div>
+            <div class="sr-card">
+                <div class="sr-card-title">City Intelligence</div>
+                <div class="sr-card-copy">Heatmaps and predictive alerts help identify areas requiring intervention.</div>
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
 
 def reports_page():
@@ -613,6 +1101,9 @@ def emergency_page():
     st.title("Emergency SOS")
     user = current_user()
     loc = current_location()
+    sos_notice = st.session_state.pop("sos_notice", None)
+    if sos_notice:
+        st.success(sos_notice)
     render_browser_location_panel(user["id"])
 
     st.markdown('<div class="sos-panel">', unsafe_allow_html=True)
@@ -626,20 +1117,15 @@ def emergency_page():
     with left:
         if st.button("Send Women SOS Alert", type="primary", use_container_width=True):
             try:
-                result = run_async(trigger_women_sos(user["id"], loc["lat"], loc["lng"], message))
-                st.session_state["last_sos_result"] = result
-                st.success(
-                    f"Alert sent. Guardians notified: {result['guardians_notified']}; "
-                    f"police nearby: {len(result['nearby_police'])}; community alerts: {result['community_notified']}."
-                )
+                send_quick_sos(message or "Women SOS alert")
+                st.success(st.session_state.pop("sos_notice"))
             except Exception as exc:
                 st.error(str(exc))
     with right:
         if st.button("Standard SOS", use_container_width=True):
             try:
-                result = run_async(trigger_women_sos(user["id"], loc["lat"], loc["lng"], message or "Emergency SOS"))
-                st.session_state["last_sos_result"] = result
-                st.success("Emergency alert sent.")
+                send_quick_sos(message or "Emergency SOS")
+                st.success(st.session_state.pop("sos_notice"))
             except Exception as exc:
                 st.error(str(exc))
     st.markdown("</div>", unsafe_allow_html=True)
