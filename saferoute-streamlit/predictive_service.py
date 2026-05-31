@@ -66,12 +66,12 @@ class PredictiveService:
         return [
             {
                 "alert_type": "flood_risk",
-                "zone_name": z.zone_name or "Flood-prone zone",
+                "zone_name": f"Flood zone ({z.risk_level})",
                 "lat": z.lat,
                 "lng": z.lng,
                 "risk_score": 85 if z.risk_level == "critical" else 65,
                 "message": "Flood risk elevated — avoid low-lying routes",
-                "factors": ["flood_history", z.risk_level],
+                "factors": ["flood_history", z.risk_level or "unknown"],
             }
             for z in result.scalars().all()
         ]
@@ -81,7 +81,7 @@ class PredictiveService:
         return [
             {
                 "alert_type": "infrastructure_failure",
-                "zone_name": c.project_name or "Construction zone",
+                "zone_name": c.description or "Construction zone",
                 "lat": c.lat,
                 "lng": c.lng,
                 "risk_score": 55,
