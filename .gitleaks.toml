@@ -1,0 +1,11 @@
+title = "SafeRoute Guardian AI gitleaks config"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Local development placeholders"
+regexes = [
+  '''saferoute-guardian-ai-secret-key-change-in-production''',
+  '''your-username''',
+]

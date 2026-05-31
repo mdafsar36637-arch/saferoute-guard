@@ -1,0 +1,45 @@
+stages:
+  - quality
+  - security
+  - test
+
+default:
+  image: python:3.11-slim
+  before_script:
+    - python -m pip install --upgrade pip
+    - pip install ruff mypy pytest pytest-cov pip-audit detect-secrets
+    - pip install -e .
+
+lint:
+  stage: quality
+  script:
+    - ruff check .
+    - ruff format --check .
+
+typecheck:
+  stage: quality
+  script:
+    - mypy app streamlit_app.py
+
+secret_scan:
+  stage: security
+  script:
+    - detect-secrets scan --all-files
+
+dependency_audit:
+  stage: security
+  script:
+    - pip-audit
+
+tests:
+  stage: test
+  script:
+    - pytest
+  artifacts:
+    when: always
+    reports:
+      coverage_report:
+        coverage_format: cobertura
+        path: coverage.xml
+    paths:
+      - coverage.xml

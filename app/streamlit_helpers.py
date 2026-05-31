@@ -294,13 +294,64 @@ async def calculate_safety(user_id: str, lat: float, lng: float, safety_mode: st
         }
 
 
+def _normalize_route_result(result: dict[str, Any], distance: float, geojson: dict[str, Any]) -> dict[str, Any]:
+    """Ensure route engines always return the shape expected by the Streamlit UI."""
+    result = result or {}
+    safest = result.get("safest") or {}
+    safest_metrics = {
+        "distance_km": distance,
+        "duration_minutes": distance / 25 * 60 if distance else 10.0,
+        "safety_score": 75,
+        "crime_risk_score": 20,
+        "accident_risk_score": 15,
+        "flood_risk_score": 5,
+        "lighting_score": 75,
+        "isolation_score": 40,
+        "construction_risk_score": 15,
+        "emergency_coverage_score": 80,
+        "police_reachability_score": 80,
+        "hospital_reachability_score": 80,
+        **(safest.get("metrics") or {}),
+    }
+    safest_route = {
+        "geojson": safest.get("geojson") or geojson,
+        "metrics": safest_metrics,
+        "risk_factors": safest.get("risk_factors") or [],
+    }
+    fastest_metrics = {
+        **safest_metrics,
+        "duration_minutes": safest_metrics["duration_minutes"] * 0.85,
+        "safety_score": max(0, safest_metrics["safety_score"] - 8),
+    }
+    shortest_metrics = {
+        **safest_metrics,
+        "distance_km": safest_metrics["distance_km"] * 0.95,
+        "duration_minutes": safest_metrics["duration_minutes"] * 0.9,
+        "safety_score": max(0, safest_metrics["safety_score"] - 12),
+    }
+    return {
+        "recommended": result.get("recommended") or "safest",
+        "safest": safest_route,
+        "fastest": {
+            "geojson": (result.get("fastest") or {}).get("geojson") or geojson,
+            "metrics": {**fastest_metrics, **((result.get("fastest") or {}).get("metrics") or {})},
+            "risk_factors": (result.get("fastest") or {}).get("risk_factors") or ["Lower safety score than safest route"],
+        },
+        "shortest": {
+            "geojson": (result.get("shortest") or {}).get("geojson") or geojson,
+            "metrics": {**shortest_metrics, **((result.get("shortest") or {}).get("metrics") or {})},
+            "risk_factors": (result.get("shortest") or {}).get("risk_factors") or ["May include less populated streets"],
+        },
+    }
+
+
 async def generate_routes(user_id: str, source: dict[str, Any], destination: dict[str, Any], safety_mode: str = "default") -> dict[str, Any]:
     async with async_session() as db:
+        distance = _haversine_km(source["lat"], source["lng"], destination["lat"], destination["lng"])
+        geojson = {"type": "LineString", "coordinates": [[source["lng"], source["lat"]], [destination["lng"], destination["lat"]]]}
         try:
             result = await RouteEngine(db).generate_routes(source["lat"], source["lng"], destination["lat"], destination["lng"], safety_mode)
         except Exception:
-            distance = _haversine_km(source["lat"], source["lng"], destination["lat"], destination["lng"])
-            geojson = {"type": "LineString", "coordinates": [[source["lng"], source["lat"]], [destination["lng"], destination["lat"]]]}
             metrics = {
                 "distance_km": distance,
                 "duration_minutes": distance / 25 * 60,
@@ -321,6 +372,7 @@ async def generate_routes(user_id: str, source: dict[str, Any], destination: dic
                 "fastest": {"geojson": geojson, "metrics": {**metrics, "duration_minutes": metrics["duration_minutes"] * 0.85}, "risk_factors": []},
                 "shortest": {"geojson": geojson, "metrics": {**metrics, "distance_km": distance * 0.95}, "risk_factors": []},
             }
+        result = _normalize_route_result(result, distance, geojson)
         db.add(
             Route(
                 user_id=uuid.UUID(user_id),
