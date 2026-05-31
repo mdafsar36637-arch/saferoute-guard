@@ -93,7 +93,11 @@ class SafetyEngine:
         }
 
     async def _count_nearby(self, model, lat: float, lng: float, radius_km: float) -> int:
-        """Count records within radius using PostGIS ST_DWithin."""
+        """Count records within radius using PostGIS if available, else Haversine."""
+        # For SQLite, skip PostGIS and use Haversine directly
+        if "sqlite" in settings.DATABASE_URL:
+            return await self._count_nearby_haversine(model, lat, lng, radius_km)
+        
         try:
             point = func.ST_SetSRID(func.ST_MakePoint(lng, lat), 4326)
             geog_point = func.ST_Transform(point, 4326)
@@ -111,45 +115,54 @@ class SafetyEngine:
             return await self._count_nearby_haversine(model, lat, lng, radius_km)
 
     async def _count_nearby_haversine(self, model, lat: float, lng: float, radius_km: float) -> int:
-        """Fallback: count nearby using Haversine formula in SQL."""
+        """Fallback: count nearby using Haversine formula in Python."""
         try:
-            haversine_sql = text(f"""
-                SELECT COUNT(*) FROM {model.__tablename__}
-                WHERE (
-                    6371 * acos(
-                        cos(radians(:lat)) * cos(radians(lat)) *
-                        cos(radians(lng) - radians(:lng)) +
-                        sin(radians(:lat)) * sin(radians(lat))
-                    )
-                ) <= :radius
-            """)
-            result = await self.db.execute(
-                haversine_sql, {"lat": lat, "lng": lng, "radius": radius_km}
-            )
-            return result.scalar() or 0
+            stmt = select(model.lat, model.lng).select_from(model)
+            result = await self.db.execute(stmt)
+            rows = result.all()
+            
+            count = 0
+            for row in rows:
+                other_lat, other_lng = row
+                if other_lat is None or other_lng is None:
+                    continue
+                dist = self._haversine_distance(lat, lng, other_lat, other_lng)
+                if dist <= radius_km:
+                    count += 1
+            return count
         except Exception:
             return 0
+    
+    @staticmethod
+    def _haversine_distance(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
+        """Calculate distance between two coordinates in km using Haversine formula."""
+        R = 6371  # Earth radius in km
+        
+        lat1_rad = math.radians(lat1)
+        lat2_rad = math.radians(lat2)
+        delta_lat = math.radians(lat2 - lat1)
+        delta_lng = math.radians(lng2 - lng1)
+        
+        a = math.sin(delta_lat / 2) ** 2 + math.cos(lat1_rad) * math.cos(lat2_rad) * math.sin(delta_lng / 2) ** 2
+        c = 2 * math.asin(math.sqrt(a))
+        return R * c
 
     async def _nearest_distance_km(self, model, lat: float, lng: float) -> float:
         """Find distance to nearest record of given model type."""
         try:
-            point = func.ST_SetSRID(func.ST_MakePoint(lng, lat), 4326)
-            stmt = (
-                select(
-                    func.ST_Distance(
-                        func.cast(model.location, func.ST_Geography),
-                        func.cast(point, func.ST_Geography),
-                    ).label("dist_m")
-                )
-                .select_from(model)
-                .order_by("dist_m")
-                .limit(1)
-            )
+            stmt = select(model.lat, model.lng).select_from(model)
             result = await self.db.execute(stmt)
-            row = result.first()
-            if row and row.dist_m:
-                return row.dist_m / 1000.0
-            return 999.0
+            rows = result.all()
+            
+            min_dist = 999.0
+            for row in rows:
+                other_lat, other_lng = row
+                if other_lat is None or other_lng is None:
+                    continue
+                dist = self._haversine_distance(lat, lng, other_lat, other_lng)
+                if dist < min_dist:
+                    min_dist = dist
+            return min_dist
         except Exception:
             return 999.0
 
